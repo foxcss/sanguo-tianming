@@ -7,6 +7,7 @@
 <title>三国天命牌 · 将星降临</title>
 <link rel="icon" type="image/png" href="sanguo-41db471.icon.png">
 <link rel="apple-touch-icon" href="sanguo-41db471.apple-touch-icon.png">
+<link rel="preload" href="sanguo-41db471.js" as="script" fetchpriority="high">
 <link rel="preload" href="star-brush.ttf" as="font" type="font/ttf" crossorigin>
 <style>
 @font-face{font-family:Brush;src:url(star-brush.ttf) format('truetype');font-display:swap}
@@ -47,9 +48,9 @@ main{width:84vw}h1{font-size:16vw}#progress{margin-top:6vh}
 <main>
 <h1>三国天命牌</h1>
 <header>一手麻将 · 点兵三国</header>
-<div id="progress" role="status"><span id="stage">整备牌桌</span><b id="count">0%</b></div>
+<div id="progress" role="progressbar" aria-label="载入游戏" aria-valuenow="0"><span id="stage">整备牌桌</span><b id="count">0%</b></div>
 <div class="track"><i id="bar"></i></div>
-<div id="hint"><strong>彩将三选一</strong>　单张摸满 12 次就能请将，跨波累积。</div>
+<div id="hint"><strong>彩将三选一</strong>　单摸 12 张，弃牌后选一位。进度跨波保留。</div>
 <button id="retry" hidden>重新加载</button>
 <noscript>请在浏览器中启用 JavaScript。</noscript>
 </main>
@@ -61,15 +62,16 @@ const config = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureC
 const files = {"sanguo-41db471.pck":[["56a64090227babab211aba8d.bin",4194304],["bbabc4393a6b80ac25cbb4c7.bin",4194304],["51e2a066f0edf8e1503c26c6.bin",4194304],["dd497e6bb1b697e09de299a3.bin",4194304],["1b2fd6266cf1a65f3804d144.bin",4194304],["a8f47b99ff6e90483d1762cf.bin",4194304],["3d37d82480489af6f2d50da8.bin",4194304],["4117a85d2d7f1883801e2770.bin",4194304],["ae17b3b6fc23b97d075ae5c8.bin",4194304],["39d4dbbe31acba01a04692a3.bin",4194304],["631580cc3775768a5c89ecf8.bin",3367420]],"sanguo-41db471.wasm":[["1700d961b114d7b01c945557.bin",4194304],["aa3bb966f0c7022af402fb5f.bin",4194304],["c26f4e30983d6f7fe1fddd7b.bin",1690753]]};
 const byteCount = Object.values(files).flat().reduce((sum,p) => sum + p[1],0);
 const statusPanel = document.querySelector('#status');
+const meter = document.querySelector('#progress');
 const stage = document.querySelector('#stage');
 const count = document.querySelector('#count');
 const bar = document.querySelector('#bar');
 const hint = document.querySelector('#hint');
 const retry = document.querySelector('#retry');
 const tips = [
-  ['彩将三选一','单张摸满 12 次就能请将，跨波累积。'],
+  ['彩将三选一','单摸 12 张，弃牌后选一位。进度跨波保留。'],
   ['聚星台','首次聚星后，每摸 30 张再选一次。起手和重发不计入。'],
-  ['点将','先看合技，再看星契。让每次出兵都有机会赚取额外军饷。'],
+  ['点将','星契写着「本手可领」时，保持牌型出兵就能领奖。'],
   ['出征军令','军令蓄满后，战斗中点鼓或按空格可提前发动。'],
   ['今日战帖','在难度页开启。达标并通关，可收藏新牌背。']
 ];
@@ -84,6 +86,12 @@ function abortLaunch(reason) {
   if (failed || !statusPanel.isConnected) return;
   failed=true;
   clearInterval(tipTimer);
+  for (const controller of active) controller.abort();
+  downloads.clear();
+  meter.setAttribute('role','alert');
+  meter.removeAttribute('aria-label');
+  meter.removeAttribute('aria-valuenow');
+  count.textContent='';
   stage.textContent='暂时无法开始';
   hint.textContent=reason;
   retry.hidden=false;
@@ -93,44 +101,113 @@ function progress() {
   const pct=Math.min(100,Math.floor(received*100/byteCount));
   stage.textContent=pct===100 ? '牌桌就绪，正在布阵…' :
     '加载中　'+(received/1048576).toFixed(1)+' / '+(byteCount/1048576).toFixed(1)+' MB';
+  meter.setAttribute('aria-valuenow',String(pct));
   bar.style.width=count.textContent=pct+'%';
 }
-async function getPart([path, length]) {
-  for(let attempt=0;attempt<3 && !failed;attempt++) {
+const active=new Set(), downloads=new Map();
+let progressFrame=false;
+function displayBytes(delta) {
+  received+=delta;
+  if (progressFrame) return;
+  progressFrame=true;
+  requestAnimationFrame(()=>{
+    progressFrame=false;
+    if (!failed) progress();
+  });
+}
+// The compressed engine often falls out of the HTTP cache while the game downloads.
+// Cache only these three immutable parts. Blocked or full storage must still allow play.
+async function openEngineCache() {
+  try {
+    if (globalThis.crypto?.subtle) return await caches.open('sanguo-tianming-engine-v1');
+  } catch {}
+  return null;
+}
+const engineCache=openEngineCache();
+async function getPart([path, length], engine) {
+  const url='parts/'+path;
+  const cache=engine ? await engineCache : null;
+  const saved=cache ? await cache.match(url).catch(()=>null) : null;
+  // Retried streams repeat their first bytes. Only count new progress per slot.
+  let credited=0;
+  for (let attempt=0;attempt<3 && !failed;attempt++) {
     const controller=new AbortController();
-    const guard=setTimeout(()=>controller.abort(),180000);
+    active.add(controller);
+    let guard;
+    function keepAlive() {
+      clearTimeout(guard);
+      guard=setTimeout(()=>controller.abort(),90000);
+    }
     try {
-      const response=await fetch('parts/'+path,{signal:controller.signal,cache:attempt?'reload':'default'});
-      if (!response.ok) throw Error('HTTP '+response.status);
-      const block=await response.arrayBuffer();
-      if (block.byteLength!==length) throw Error('size');
-      received+=length;
-      if (!failed) progress();
+      keepAlive();
+      const reused=attempt===0 && saved;
+      const policy=attempt ? 'reload' : (cache ? 'no-store' : 'force-cache');
+      const response=reused || await fetch(url,{signal:controller.signal,cache:policy});
+      if (!response.ok || !response.body) throw Error('HTTP '+response.status);
+      const block=new Uint8Array(length);
+      const reader=response.body.getReader();
+      let offset=0;
+      while (true) {
+        const {done,value}=await reader.read();
+        if (done) break;
+        keepAlive();
+        block.set(value,offset);
+        offset+=value.byteLength;
+        const mark=Math.min(length-1,offset);
+        if (mark>credited) {
+          displayBytes(mark-credited);
+          credited=mark;
+        }
+      }
+      if (offset!==length) throw Error('size');
+      if (globalThis.crypto?.subtle) {
+        const hash=await crypto.subtle.digest('SHA-256',block);
+        const id=Array.from(new Uint8Array(hash,0,12),b=>b.toString(16).padStart(2,'0')).join('');
+        if (path!==id+'.bin') throw Error('checksum');
+      }
+      if (cache && !reused) cache.put(url,new Response(block)).catch(()=>{});
+      displayBytes(length-credited);
       return block;
     } catch (err) {
-      if (attempt<2) await new Promise(resolve=>setTimeout(resolve,(attempt+1)*660));
+      controller.abort();
+      if (!failed && attempt<2) await new Promise(resolve=>setTimeout(resolve,(attempt+1)*660));
     } finally {
       clearTimeout(guard);
+      active.delete(controller);
     }
   }
   abortLaunch(networkIssue);
   throw Error('Resource unavailable');
 }
-// Keep the engine URL and save directory stable. The parts are fetched only from this site.
-async function loadGameFile(file) {
-  if (!Object.hasOwn(files,file)) return fetch(file);
+async function collectFile(file) {
   const pieces=files[file], blocks=[];
   let next=0;
   async function worker() {
-    while (next<pieces.length) {
+    while (next<pieces.length && !failed) {
       const slot=next++;
-      blocks[slot]=await getPart(pieces[slot]);
+      blocks[slot]=await getPart(pieces[slot],file.endsWith('.wasm'));
     }
   }
   await Promise.all([worker(),worker(),worker()]);
-  let stream=new Blob(blocks).stream();
+  return new Blob(blocks);
+}
+// Fetch alongside the engine script, then release the buffers to Godot.
+async function loadGameFile(file) {
+  if (!Object.hasOwn(files,file)) return fetch(file);
+  if (failed) throw Error('Resource unavailable');
+  const pending=downloads.get(file) || collectFile(file);
+  downloads.delete(file);
+  let stream=(await pending).stream();
   if (file.endsWith('.wasm')) stream=stream.pipeThrough(new DecompressionStream('gzip'));
   return new Response(stream);
+}
+if (typeof WebGL2RenderingContext!=='undefined' && typeof DecompressionStream==='function' && Object.hasOwn) {
+  progress();
+  for (const file of Object.keys(files)) {
+    const pending=collectFile(file);
+    downloads.set(file,pending);
+    pending.catch(()=>abortLaunch(networkIssue));
+  }
 }
 function launch() {
   if (typeof Engine==='undefined' || Engine.getMissingFeatures({threads:false}).length ||
