@@ -1,220 +1,158 @@
-<!DOCTYPE html>
-<html lang="en">
-	<head>
-		<meta charset="utf-8">
-		<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">
-		<title>三国天命牌 · 3D洗概率自走棋</title>
-		<style>
-html, body, #canvas {
-	margin: 0;
-	padding: 0;
-	border: 0;
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#07191e">
+<title>三国天命牌 · 将星降临</title>
+<link rel="icon" type="image/png" href="sanguo-f3b1298.icon.png">
+<link rel="apple-touch-icon" href="sanguo-f3b1298.apple-touch-icon.png">
+<link rel="preload" href="star-brush.ttf" as="font" type="font/ttf" crossorigin>
+<style>
+@font-face{font-family:Brush;src:url(star-brush.ttf) format('truetype');font-display:swap}
+*{box-sizing:border-box}
+html,body,#canvas,#status{margin:0;width:100%;height:100%;overflow:hidden}
+body{background:#07191e;font:16px/1.6 -apple-system,"PingFang SC","Microsoft Yahei",sans-serif;color:#fff1c7}
+#canvas{outline:none;display:block;touch-action:none}
+#status{position:fixed;inset:0;display:flex;align-items:center;padding-left:7vw;
+background:linear-gradient(0deg,#04171e 0%,transparent 66%),linear-gradient(90deg,#04171ee8 2%,#04171e90 47%,transparent 76%),url(campaign.webp) center 36% /cover no-repeat;
+transition:opacity .32s ease-out}
+#status.done{pointer-events:none;opacity:0}
+main{position:relative;width:min(45vw,570px);text-shadow:0 2px 10px #102826}
+h1{margin:0;font:normal min(8.5vw,104px)/1.1 Brush,"Songti SC",serif;white-space:nowrap;color:#ffe2a3}
+header{display:flex;align-items:center;gap:1em;font-weight:600;letter-spacing:.34em;font-size:clamp(12px,1.2vw,18px);color:#fecc79}
+header::before,header::after{content:'';flex:1;height:1px;background:linear-gradient(90deg,transparent,#e2af60)}
+header::after{transform:rotate(180deg)}
+#progress{margin-top:min(11vh,95px);display:flex;align-items:baseline;justify-content:space-between}
+#count{color:#ffdc87;font-size:clamp(18px,1.7vw,28px);font-variant-numeric:tabular-nums}
+.track{height:5px;border-radius:2px;position:relative;background:#8fa6a349;margin:.6em 0 1.2em}
+#bar{display:block;position:relative;height:100%;width:0;background:linear-gradient(to right,#c27030,#ffe298);transition:width .22s}
+#bar::after{content:'';position:absolute;top:-3px;right:-5px;width:11px;height:11px;background:#fff4be;transform:rotate(45deg);box-shadow:0 0 14px #ffd68d}
+#hint{min-height:3.6em;color:#c4d8ce;font-size:clamp(13px,1.16vw,16px)}
+strong{color:#ffda86;font-weight:600}
+button{border:1px solid #f3c073;padding:7px 26px;background:#9a3b27;color:#fff0c4;border-radius:3px;font:inherit;cursor:pointer}
+#rotate{display:none;pointer-events:none}
+@media (orientation:portrait){
+#status{align-items:flex-end;padding:0 8vw 11vh;background-position:center,center,68% 18%}
+main{width:84vw}h1{font-size:16vw}#progress{margin-top:6vh}
+#rotate{display:block;position:fixed;bottom:0;width:100%;text-align:center;background:#06171ee0;color:#fee3a6;padding:.3em;font-size:13px}
 }
-
-body {
-	color: white;
-	background-color: black;
-	overflow: hidden;
-	touch-action: none;
+@media (max-height:440px){#progress{margin-top:4vh}main{width:56vw}}
+@media (prefers-reduced-motion:reduce){#status,#bar{transition:none}}
+</style>
+</head>
+<body>
+<canvas id="canvas" tabindex="0" aria-label="三国天命牌"></canvas>
+<div id="status">
+<main>
+<h1>三国天命牌</h1>
+<header>一手麻将 · 点兵三国</header>
+<div id="progress" role="status"><span id="stage">整备牌桌</span><b id="count">0%</b></div>
+<div class="track"><i id="bar"></i></div>
+<div id="hint"><strong>彩将三选一</strong>　单张摸满 12 次就能请将，跨波累积。</div>
+<button id="retry" hidden>重新加载</button>
+<noscript>请在浏览器中启用 JavaScript。</noscript>
+</main>
+</div>
+<div id="rotate">横屏游玩，能更清楚地看见手牌和战场</div>
+<script>
+'use strict';
+const config = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"sanguo-f3b1298","experimentalVK":false,"fileSizes":{"sanguo-f3b1298.pck":45299160,"sanguo-f3b1298.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const files = {"sanguo-f3b1298.pck":[["bd7f7809198a55aeb85e86ac.bin",4194304],["bbabc4393a6b80ac25cbb4c7.bin",4194304],["db3ce1dc28945bbd6bfe8a6f.bin",4194304],["092473a704851facb12497bd.bin",4194304],["69c1f24d93be3dc0a2c77b50.bin",4194304],["d8ac3e06ec7666a65230e194.bin",4194304],["22052a4c51413b09f9dba8fc.bin",4194304],["46bed43b89d03c71566f5f61.bin",4194304],["104a283c638c3a6445fb0eb6.bin",4194304],["bc03d8c37ccc0ba61ee28928.bin",4194304],["1eef8b0c4bce5a6982f2d943.bin",3356120]],"sanguo-f3b1298.wasm":[["1700d961b114d7b01c945557.bin",4194304],["aa3bb966f0c7022af402fb5f.bin",4194304],["c26f4e30983d6f7fe1fddd7b.bin",1690753]]};
+const byteCount = Object.values(files).flat().reduce((sum,p) => sum + p[1],0);
+const statusPanel = document.querySelector('#status');
+const stage = document.querySelector('#stage');
+const count = document.querySelector('#count');
+const bar = document.querySelector('#bar');
+const hint = document.querySelector('#hint');
+const retry = document.querySelector('#retry');
+const tips = [
+  ['彩将三选一','单张摸满 12 次就能请将，跨波累积。'],
+  ['聚星台','首次聚星后，每摸 30 张再选一次。起手和重发不计入。'],
+  ['点将','先看合技，再看星契。让每次出兵都有机会赚取额外军饷。'],
+  ['出征军令','军令蓄满后，战斗中点鼓或按空格可提前发动。'],
+  ['今日战帖','在难度页开启。达标并通关，可收藏新牌背。']
+];
+let tip=0, received=0, failed=false;
+const tipTimer = setInterval(() => {
+  tip=(tip+1)%tips.length;
+  hint.querySelector('strong').textContent=tips[tip][0];
+  hint.lastChild.textContent='　'+tips[tip][1];
+},6300);
+retry.onclick=()=>location.reload();
+function abortLaunch(reason) {
+  if (failed || !statusPanel.isConnected) return;
+  failed=true;
+  clearInterval(tipTimer);
+  stage.textContent='暂时无法开始';
+  hint.textContent=reason;
+  retry.hidden=false;
 }
-
-#canvas {
-	display: block;
+const networkIssue='有一部分游戏资源没能载入。请检查网络后重试，已保存的进度会保留。';
+function progress() {
+  const pct=Math.min(100,Math.floor(received*100/byteCount));
+  stage.textContent=pct===100 ? '牌桌就绪，正在布阵…' :
+    '加载中　'+(received/1048576).toFixed(1)+' / '+(byteCount/1048576).toFixed(1)+' MB';
+  bar.style.width=count.textContent=pct+'%';
 }
-
-#canvas:focus {
-	outline: none;
+async function getPart([path, length]) {
+  for(let attempt=0;attempt<3 && !failed;attempt++) {
+    const controller=new AbortController();
+    const guard=setTimeout(()=>controller.abort(),180000);
+    try {
+      const response=await fetch('parts/'+path,{signal:controller.signal,cache:attempt?'reload':'default'});
+      if (!response.ok) throw Error('HTTP '+response.status);
+      const block=await response.arrayBuffer();
+      if (block.byteLength!==length) throw Error('size');
+      received+=length;
+      if (!failed) progress();
+      return block;
+    } catch (err) {
+      if (attempt<2) await new Promise(resolve=>setTimeout(resolve,(attempt+1)*660));
+    } finally {
+      clearTimeout(guard);
+    }
+  }
+  abortLaunch(networkIssue);
+  throw Error('Resource unavailable');
 }
-
-#status, #status-splash, #status-progress {
-	position: absolute;
-	left: 0;
-	right: 0;
+// Keep the engine URL and save directory stable. The parts are fetched only from this site.
+async function loadGameFile(file) {
+  if (!Object.hasOwn(files,file)) return fetch(file);
+  const pieces=files[file], blocks=[];
+  let next=0;
+  async function worker() {
+    while (next<pieces.length) {
+      const slot=next++;
+      blocks[slot]=await getPart(pieces[slot]);
+    }
+  }
+  await Promise.all([worker(),worker(),worker()]);
+  let stream=new Blob(blocks).stream();
+  if (file.endsWith('.wasm')) stream=stream.pipeThrough(new DecompressionStream('gzip'));
+  return new Response(stream);
 }
-
-#status, #status-splash {
-	top: 0;
-	bottom: 0;
+function launch() {
+  if (typeof Engine==='undefined' || Engine.getMissingFeatures({threads:false}).length ||
+      typeof DecompressionStream!=='function' || !Object.hasOwn) {
+    abortLaunch('请使用支持 WebGL 2 和流式解压的新版浏览器，并开启硬件加速。');
+    return;
+  }
+  progress();
+  const engine=new Engine(config);
+  engine.startGame().then(()=>{
+    if (failed) return;
+    clearInterval(tipTimer);
+    document.title='三国天命牌 · 将星降临';
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{
+      statusPanel.classList.add('done');
+      setTimeout(()=>statusPanel.remove(),380);
+    }));
+  }).catch(()=>abortLaunch('启动失败，请关闭占用内存的标签页后重试。'));
 }
-
-#status {
-	background-color: #242424;
-	display: flex;
-	flex-direction: column;
-	justify-content: center;
-	align-items: center;
-	visibility: hidden;
-}
-
-#status-splash {
-	max-height: 100%;
-	max-width: 100%;
-	margin: auto;
-}
-
-#status-splash.show-image--false {
-	display: none;
-}
-
-#status-splash.fullsize--true {
-	height: 100%;
-	width: 100%;
-	object-fit: contain;
-}
-
-#status-splash.use-filter--false {
-	image-rendering: pixelated;
-}
-
-#status-progress, #status-notice {
-	display: none;
-}
-
-#status-progress {
-	bottom: 10%;
-	width: 50%;
-	margin: 0 auto;
-}
-
-#status-notice {
-	background-color: #5b3943;
-	border-radius: 0.5rem;
-	border: 1px solid #9b3943;
-	color: #e0e0e0;
-	font-family: 'Noto Sans', 'Droid Sans', Arial, sans-serif;
-	line-height: 1.3;
-	margin: 0 2rem;
-	overflow: hidden;
-	padding: 1rem;
-	text-align: center;
-	z-index: 1;
-}
-		</style>
-		<link id="-gd-engine-icon" rel="icon" type="image/png" href="sanguo-1222.icon.png" />
-<link rel="apple-touch-icon" href="sanguo-1222.apple-touch-icon.png"/>
-
-	</head>
-	<body>
-		<canvas id="canvas">
-			Your browser does not support the canvas tag.
-		</canvas>
-
-		<noscript>
-			Your browser does not support JavaScript.
-		</noscript>
-
-		<div id="status">
-			<img id="status-splash" class="show-image--true fullsize--true use-filter--true" src="sanguo-1222.png" alt="">
-			<progress id="status-progress"></progress>
-			<div id="status-notice"></div>
-		</div>
-
-		<script src="sanguo-1222.js"></script>
-		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"sanguo-1222","experimentalVK":false,"fileSizes":{"sanguo-1222.pck":50133032,"sanguo-1222.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
-const GODOT_THREADS_ENABLED = false;
-const engine = new Engine(GODOT_CONFIG);
-
-(function () {
-	const statusOverlay = document.getElementById('status');
-	const statusProgress = document.getElementById('status-progress');
-	const statusNotice = document.getElementById('status-notice');
-
-	let initializing = true;
-	let statusMode = '';
-
-	function setStatusMode(mode) {
-		if (statusMode === mode || !initializing) {
-			return;
-		}
-		if (mode === 'hidden') {
-			statusOverlay.remove();
-			initializing = false;
-			return;
-		}
-		statusOverlay.style.visibility = 'visible';
-		statusProgress.style.display = mode === 'progress' ? 'block' : 'none';
-		statusNotice.style.display = mode === 'notice' ? 'block' : 'none';
-		statusMode = mode;
-	}
-
-	function setStatusNotice(text) {
-		while (statusNotice.lastChild) {
-			statusNotice.removeChild(statusNotice.lastChild);
-		}
-		const lines = text.split('\n');
-		lines.forEach((line) => {
-			statusNotice.appendChild(document.createTextNode(line));
-			statusNotice.appendChild(document.createElement('br'));
-		});
-	}
-
-	function displayFailureNotice(err) {
-		console.error(err);
-		if (err instanceof Error) {
-			setStatusNotice(err.message);
-		} else if (typeof err === 'string') {
-			setStatusNotice(err);
-		} else {
-			setStatusNotice('An unknown error occurred.');
-		}
-		setStatusMode('notice');
-		initializing = false;
-	}
-
-	const missing = Engine.getMissingFeatures({
-		threads: GODOT_THREADS_ENABLED,
-	});
-
-	if (missing.length !== 0) {
-		if (GODOT_CONFIG['serviceWorker'] && GODOT_CONFIG['ensureCrossOriginIsolationHeaders'] && 'serviceWorker' in navigator) {
-			let serviceWorkerRegistrationPromise;
-			try {
-				serviceWorkerRegistrationPromise = navigator.serviceWorker.getRegistration();
-			} catch (err) {
-				serviceWorkerRegistrationPromise = Promise.reject(new Error('Service worker registration failed.'));
-			}
-			// There's a chance that installing the service worker would fix the issue
-			Promise.race([
-				serviceWorkerRegistrationPromise.then((registration) => {
-					if (registration != null) {
-						return Promise.reject(new Error('Service worker already exists.'));
-					}
-					return registration;
-				}).then(() => engine.installServiceWorker()),
-				// For some reason, `getRegistration()` can stall
-				new Promise((resolve) => {
-					setTimeout(() => resolve(), 2000);
-				}),
-			]).then(() => {
-				// Reload if there was no error.
-				window.location.reload();
-			}).catch((err) => {
-				console.error('Error while registering service worker:', err);
-			});
-		} else {
-			// Display the message as usual
-			const missingMsg = 'Error\nThe following features required to run Godot projects on the Web are missing:\n';
-			displayFailureNotice(missingMsg + missing.join('\n'));
-		}
-	} else {
-		setStatusMode('progress');
-		engine.startGame({
-			'onProgress': function (current, total) {
-				if (current > 0 && total > 0) {
-					statusProgress.value = current;
-					statusProgress.max = total;
-				} else {
-					statusProgress.removeAttribute('value');
-					statusProgress.removeAttribute('max');
-				}
-			},
-		}).then(() => {
-			setStatusMode('hidden');
-		}, displayFailureNotice);
-	}
-}());
-		</script>
-	</body>
+window.addEventListener('unhandledrejection',()=>abortLaunch(networkIssue));
+</script>
+<script src="sanguo-f3b1298.js" onerror="abortLaunch(networkIssue)"></script>
+<script>if (!failed) launch();</script>
+</body>
 </html>
-
