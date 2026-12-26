@@ -123,19 +123,80 @@ function displayBytes(delta) {
     if (!failed) progress();
   });
 }
-// The compressed engine often falls out of the HTTP cache while the game downloads.
-// Cache only these three immutable parts. Blocked or full storage must still allow play.
-async function openEngineCache() {
+// CacheStorage is optional. A blocked operation must not stall the launch.
+async function tryCache(action) {
+  let timer;
   try {
-    if (globalThis.crypto?.subtle) return await caches.open('sanguo-tianming-engine-v1');
+    const timeout=new Promise(resolve=>{timer=setTimeout(()=>resolve(null),1800)});
+    return await Promise.race([action(),timeout]);
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+function openParts(name) {
+  try {
+    if (globalThis.crypto?.subtle && globalThis.caches) return tryCache(()=>caches.open(name));
   } catch {}
   return null;
 }
-const engineCache=openEngineCache();
+const engineCache=openParts('sanguo-tianming-engine-v1');
+const gameCache=openParts('sanguo-tianming-game-v1');
+async function roomForParts() {
+  const storage=globalThis.navigator?.storage;
+  if (!storage?.estimate) return true;
+  const budget=await tryCache(()=>storage.estimate());
+  // Leave room for saves and the next upgrade on small or shared origins.
+  return budget && budget.quota-budget.usage >= byteCount+16*1024*1024;
+}
+const mayStore=roomForParts().catch(()=>false);
+async function verifyPart(block,path,length) {
+  if (block.byteLength!==length) throw Error('size');
+  if (globalThis.crypto?.subtle) {
+    const hash=await crypto.subtle.digest('SHA-256',block);
+    const id=Array.from(new Uint8Array(hash,0,12),b=>b.toString(16).padStart(2,'0')).join('');
+    if (path!==id+'.bin') throw Error('checksum');
+  }
+}
+async function prunePartCaches() {
+  const base=new URL('parts/',document.baseURI).href;
+  const keep=new Set(Object.values(files).flat().map(([path])=>path));
+  for (const pending of [gameCache,engineCache]) {
+    const cache=await pending;
+    if (!cache) continue;
+    const keys=await tryCache(()=>cache.keys());
+    for (const key of keys || []) {
+      if (!key.url.startsWith(base)) continue;
+      const path=key.url.slice(base.length);
+      if (/^[0-9a-f]{24}\.bin$/.test(path) && !keep.has(path))
+        await tryCache(()=>cache.delete(key));
+    }
+  }
+}
 async function getPart([path, length], engine) {
   const url='parts/'+path;
-  const cache=engine ? await engineCache : null;
-  const saved=cache ? await cache.match(url).catch(()=>null) : null;
+  const pending=engine ? engineCache : gameCache;
+  const cache=pending && await pending;
+  let damaged=false;
+  if (cache) {
+    const saved=await tryCache(()=>cache.match(url));
+    if (saved?.ok) {
+      const bytes=await tryCache(()=>saved.arrayBuffer());
+      if (bytes) {
+        try {
+          const block=new Uint8Array(bytes);
+          await verifyPart(block,path,length);
+          displayBytes(length);
+          return block;
+        } catch {
+          damaged=true;
+          await tryCache(()=>cache.delete(url));
+        }
+      }
+    }
+  }
+  const write=cache && await mayStore;
   // Retried streams repeat their first bytes. Only count new progress per slot.
   let credited=0;
   for (let attempt=0;attempt<3 && !failed;attempt++) {
@@ -148,9 +209,8 @@ async function getPart([path, length], engine) {
     }
     try {
       keepAlive();
-      const reused=attempt===0 && saved;
-      const policy=attempt ? 'reload' : (cache ? 'no-store' : 'force-cache');
-      const response=reused || await fetch(url,{signal:controller.signal,cache:policy});
+      const policy=attempt || damaged ? 'reload' : (write ? 'no-store' : 'force-cache');
+      const response=await fetch(url,{signal:controller.signal,cache:policy});
       if (!response.ok || !response.body) throw Error('HTTP '+response.status);
       const block=new Uint8Array(length);
       const reader=response.body.getReader();
@@ -167,13 +227,8 @@ async function getPart([path, length], engine) {
           credited=mark;
         }
       }
-      if (offset!==length) throw Error('size');
-      if (globalThis.crypto?.subtle) {
-        const hash=await crypto.subtle.digest('SHA-256',block);
-        const id=Array.from(new Uint8Array(hash,0,12),b=>b.toString(16).padStart(2,'0')).join('');
-        if (path!==id+'.bin') throw Error('checksum');
-      }
-      if (cache && !reused) cache.put(url,new Response(block)).catch(()=>{});
+      await verifyPart(block.subarray(0,offset),path,length);
+      if (write) tryCache(()=>cache.put(url,new Response(block)));
       displayBytes(length-credited);
       return block;
     } catch (err) {
@@ -229,6 +284,7 @@ function launch(view=window) {
   engine.startGame().then(()=>{
     if (failed) return;
     clearInterval(tipTimer);
+    prunePartCaches().catch(()=>{});
     document.title='三国天命牌 · 观星列传';
     requestAnimationFrame(()=>requestAnimationFrame(()=>{
       document.querySelector('#rotate')?.remove();
