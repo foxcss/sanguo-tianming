@@ -4,17 +4,20 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#07191e">
-<title>三国天命牌 · 将星降临</title>
-<link rel="icon" type="image/png" href="sanguo-41db471.icon.png">
-<link rel="apple-touch-icon" href="sanguo-41db471.apple-touch-icon.png">
-<link rel="preload" href="sanguo-41db471.js" as="script" fetchpriority="high">
+<title>三国天命牌 · 观星列传</title>
+<link rel="icon" type="image/png" href="sanguo-ec54a6f.icon.png">
+<link rel="apple-touch-icon" href="sanguo-ec54a6f.apple-touch-icon.png">
+<link rel="preload" href="sanguo-ec54a6f.js" as="script" fetchpriority="high" media="(pointer:fine)">
 <link rel="preload" href="star-brush.ttf" as="font" type="font/ttf" crossorigin>
 <style>
 @font-face{font-family:Brush;src:url(star-brush.ttf) format('truetype');font-display:swap}
 *{box-sizing:border-box}
 html,body,#canvas,#status{margin:0;width:100%;height:100%;overflow:hidden}
 body{background:#07191e;font:16px/1.6 -apple-system,"PingFang SC","Microsoft Yahei",sans-serif;color:#fff1c7}
-#canvas{outline:none;display:block;touch-action:none}
+#canvas{outline:none;display:block;touch-action:none;position:fixed;inset:0;width:100%!important;height:100%!important}
+#handset{position:fixed;inset:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);overflow:hidden;touch-action:none}
+#handset iframe{position:absolute;left:0;top:0;display:block;border:0;transform-origin:0 0}
+#status{z-index:1}
 #status{position:fixed;inset:0;display:flex;align-items:center;padding-left:7vw;
 background:linear-gradient(0deg,#04171e 0%,transparent 66%),linear-gradient(90deg,#04171ee8 2%,#04171e90 47%,transparent 76%),url(campaign.webp) center 36% /cover no-repeat;
 transition:opacity .32s ease-out}
@@ -36,7 +39,7 @@ button{border:1px solid #f3c073;padding:7px 26px;background:#9a3b27;color:#fff0c
 @media (orientation:portrait){
 #status{align-items:flex-end;padding:0 8vw 11vh;background-position:center,center,68% 18%}
 main{width:84vw}h1{font-size:16vw}#progress{margin-top:6vh}
-#rotate{display:block;position:fixed;bottom:0;width:100%;text-align:center;background:#06171ee0;color:#fee3a6;padding:.3em;font-size:13px}
+#rotate{z-index:2;display:block;position:fixed;bottom:0;width:100%;text-align:center;background:#06171ee0;color:#fee3a6;padding:.3em;font-size:13px}
 }
 @media (max-height:440px){#progress{margin-top:4vh}main{width:56vw}}
 @media (prefers-reduced-motion:reduce){#status,#bar{transition:none}}
@@ -55,11 +58,11 @@ main{width:84vw}h1{font-size:16vw}#progress{margin-top:6vh}
 <noscript>请在浏览器中启用 JavaScript。</noscript>
 </main>
 </div>
-<div id="rotate">横屏游玩，能更清楚地看见手牌和战场</div>
+<div id="rotate">横握手机游玩，牌桌会随屏幕转向</div>
 <script>
 'use strict';
-const config = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"sanguo-41db471","experimentalVK":false,"fileSizes":{"sanguo-41db471.pck":45310460,"sanguo-41db471.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
-const files = {"sanguo-41db471.pck":[["56a64090227babab211aba8d.bin",4194304],["bbabc4393a6b80ac25cbb4c7.bin",4194304],["51e2a066f0edf8e1503c26c6.bin",4194304],["dd497e6bb1b697e09de299a3.bin",4194304],["1b2fd6266cf1a65f3804d144.bin",4194304],["a8f47b99ff6e90483d1762cf.bin",4194304],["3d37d82480489af6f2d50da8.bin",4194304],["4117a85d2d7f1883801e2770.bin",4194304],["ae17b3b6fc23b97d075ae5c8.bin",4194304],["39d4dbbe31acba01a04692a3.bin",4194304],["631580cc3775768a5c89ecf8.bin",3367420]],"sanguo-41db471.wasm":[["1700d961b114d7b01c945557.bin",4194304],["aa3bb966f0c7022af402fb5f.bin",4194304],["c26f4e30983d6f7fe1fddd7b.bin",1690753]]};
+const config = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"sanguo-ec54a6f","experimentalVK":false,"fileSizes":{"sanguo-ec54a6f.pck":45873840,"sanguo-ec54a6f.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const files = {"sanguo-ec54a6f.pck":[["17a2c61361250cfd265aa75c.bin",4194304],["bbabc4393a6b80ac25cbb4c7.bin",4194304],["299ab6030614a62affa7d50c.bin",4194304],["e7683cdfa0ae02047b2e562b.bin",8272],["dd497e6bb1b697e09de299a3.bin",4194304],["1b2fd6266cf1a65f3804d144.bin",4194304],["a8f47b99ff6e90483d1762cf.bin",4194304],["3d37d82480489af6f2d50da8.bin",4194304],["4117a85d2d7f1883801e2770.bin",4194304],["53d4a8b3733d922e0fd07dfa.bin",4194304],["3dd5f74219f11afcc3eb8245.bin",4194304],["066939a0c31bd27d12759801.bin",3922528]],"sanguo-ec54a6f.wasm":[["1700d961b114d7b01c945557.bin",4194304],["aa3bb966f0c7022af402fb5f.bin",4194304],["c26f4e30983d6f7fe1fddd7b.bin",1690753]]};
 const byteCount = Object.values(files).flat().reduce((sum,p) => sum + p[1],0);
 const statusPanel = document.querySelector('#status');
 const meter = document.querySelector('#progress');
@@ -71,8 +74,13 @@ const retry = document.querySelector('#retry');
 const tips = [
   ['彩将三选一','单摸 12 张，弃牌后选一位。进度跨波保留。'],
   ['聚星台','首次聚星后，每摸 30 张再选一次。起手和重发不计入。'],
+  ['听牌推演','点「当前手牌」试算成牌，标记后追摸遇到同名牌就停。'],
+  ['观星','第一次选将后送一次。摸牌后另看两张，改选才扣次数。'],
+  ['主将','点友军设主将，推荐优先培养，防止误喂或遣散。'],
   ['点将','星契写着「本手可领」时，保持牌型出兵就能领奖。'],
   ['出征军令','军令蓄满后，战斗中点鼓或按空格可提前发动。'],
+  ['护阵','每场首领战可用一次，看到红圈就能下令。'],
+  ['储存游戏','在设置里导出备份，换设备后可手动导入。'],
   ['今日战帖','在难度页开启。达标并通关，可收藏新牌背。']
 ];
 let tip=0, received=0, failed=false;
@@ -209,7 +217,8 @@ if (typeof WebGL2RenderingContext!=='undefined' && typeof DecompressionStream===
     pending.catch(()=>abortLaunch(networkIssue));
   }
 }
-function launch() {
+function launch(view=window) {
+  const Engine=view.Engine;
   if (typeof Engine==='undefined' || Engine.getMissingFeatures({threads:false}).length ||
       typeof DecompressionStream!=='function' || !Object.hasOwn) {
     abortLaunch('请使用支持 WebGL 2 和流式解压的新版浏览器，并开启硬件加速。');
@@ -220,16 +229,94 @@ function launch() {
   engine.startGame().then(()=>{
     if (failed) return;
     clearInterval(tipTimer);
-    document.title='三国天命牌 · 将星降临';
+    document.title='三国天命牌 · 观星列传';
     requestAnimationFrame(()=>requestAnimationFrame(()=>{
+      document.querySelector('#rotate')?.remove();
       statusPanel.classList.add('done');
       setTimeout(()=>statusPanel.remove(),380);
     }));
   }).catch(()=>abortLaunch('启动失败，请关闭占用内存的标签页后重试。'));
 }
 window.addEventListener('unhandledrejection',()=>abortLaunch(networkIssue));
+
+function fitBoard(width,height) {
+  const turned=height>width;
+  return {width:Math.max(width,height),height:Math.min(width,height),
+          transform:turned?'translateX('+width+'px) rotate(90deg)':'none'};
+}
+
+function phoneLayout(view) {
+  return !!view.matchMedia?.('(pointer:coarse)').matches &&
+         Math.min(view.screen.width,view.screen.height)<=640;
+}
+
+// Rotate the enclosing viewport, not the canvas. The browser transforms native
+// touches and drags with it, and the same running game survives orientation changes.
+function phoneView() {
+  const holder=document.createElement('div');
+  holder.id='handset';
+  const frame=document.createElement('iframe');
+  frame.title='三国天命牌';
+  frame.allow='autoplay; fullscreen';
+  const canvas=document.querySelector('#canvas');
+  canvas.replaceWith(holder);
+  const fit=()=>{
+    if (!holder.clientWidth || !holder.clientHeight) return;
+    const dimensions=fitBoard(holder.clientWidth,holder.clientHeight);
+    Object.assign(frame.style,{width:dimensions.width+'px',height:dimensions.height+'px',transform:dimensions.transform});
+  };
+  fit();
+  new ResizeObserver(fit).observe(holder);
+  frame.addEventListener('load',()=>{
+    if (failed) return;
+    const view=frame.contentWindow;
+    if (!frame.contentDocument?.querySelector('#canvas')) {
+      holder.replaceWith(canvas);
+      bootGame(window);
+      return;
+    }
+    view.loadGameFile=loadGameFile;
+    view.addEventListener('unhandledrejection',()=>abortLaunch(networkIssue));
+    bootGame(view);
+  },{once:true});
+  frame.src='table.html';
+  holder.append(frame);
+}
+
+function selectGameArchive(view,done,limit) {
+  const input=view.document.createElement('input');
+  input.type='file';
+  input.hidden=true;
+  input.accept='.sgtm,.json,application/octet-stream,application/json';
+  input.oncancel=()=>input.remove();
+  input.onchange=async()=>{
+    const file=input.files?.[0];
+    input.remove();
+    if (!file) return;
+    if (file.size>limit || !file.size) return done('');
+    let text='';
+    try { text=await file.text(); } catch {}
+    done(text);
+  };
+  view.document.body.append(input);
+  input.click();
+}
+
+function bootGame(view) {
+  view.openGameArchive=(done,limit)=>selectGameArchive(view,done,limit);
+  const script=view.document.createElement('script');
+  script.src="sanguo-ec54a6f.js";
+  script.fetchPriority='high';
+  script.onerror=()=>abortLaunch(networkIssue);
+  script.onload=()=>{ if (!failed) launch(view); };
+  view.document.body.append(script);
+}
 </script>
-<script src="sanguo-41db471.js" onerror="abortLaunch(networkIssue)"></script>
-<script>if (!failed) launch();</script>
+<script>
+if (!failed) {
+  if (phoneLayout(window)) phoneView();
+  else bootGame(window);
+}
+</script>
 </body>
 </html>
